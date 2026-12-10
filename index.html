@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fast Food Deals</title>
+<meta name="description" content="Today's verified fast food deals, updated every morning.">
+<meta name="theme-color" content="#e4002b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --acc:#e4002b; --gold:#ffc72c;
+  --bg:#fff8f2; --card:#ffffff; --ink:#1c1c1e; --muted:#6b6b70;
+  --line:#f0ddd2; --chip:#ffffff; --shadow:0 2px 10px rgba(120,40,0,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#141114; --card:#211c20; --ink:#f5f0ec; --muted:#a89fa4;
+    --line:#3a3138; --chip:#211c20; --shadow:0 2px 10px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+@media (min-width:900px){.wrap{max-width:1120px;padding:28px 24px 64px}}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.logo{font-size:34px;font-weight:900;letter-spacing:.5px;line-height:1.02;margin:0}
+.logo span{color:var(--acc)}
+.tagline{color:var(--muted);margin:6px 0 0;font-size:15px}
+#langBtn{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.datebar{margin:18px 0 4px;font-weight:800;font-size:17px}
+.stale{display:none;margin:10px 0 0;padding:10px 14px;border-radius:12px;
+  background:var(--gold);color:#3a2a00;font-weight:600;font-size:14px}
+.stale.show{display:block}
+.controls{margin:16px 0 6px;display:flex;flex-direction:column;gap:12px}
+#search{width:100%;padding:14px 16px;font-size:16px;border:1px solid var(--line);
+  border-radius:14px;background:var(--card);color:var(--ink)}
+#search:focus{outline:2px solid var(--acc);outline-offset:1px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);
+  border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;cursor:pointer}
+.toggle input{width:20px;height:20px;accent-color:var(--acc)}
+.sortwrap{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+#sort{padding:9px 10px;border:1px solid var(--line);border-radius:10px;
+  background:var(--card);color:var(--ink);font-size:15px}
+.count{color:var(--muted);font-size:14px;margin:8px 0 0}
+.grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+@media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.chain{font-size:20px;font-weight:900;margin:0}
+.text{font-size:16px;line-height:1.45;margin:0;flex:1}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;font-weight:800;letter-spacing:.4px;border-radius:999px;padding:5px 10px}
+.pill.app{background:var(--acc);color:#fff}
+.pill.ends{background:var(--gold);color:#3a2a00}
+.roll{align-self:flex-start;color:var(--acc);font-weight:800;text-decoration:none;font-size:15px}
+.roll:hover{text-decoration:underline}
+.state{text-align:center;color:var(--muted);padding:48px 16px;font-size:16px}
+.state button{margin-top:14px;background:var(--acc);color:#fff;border:0;border-radius:12px;
+  padding:12px 22px;font-size:16px;font-weight:800;cursor:pointer}
+footer{margin-top:40px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+footer a{color:var(--acc);font-weight:700;text-decoration:none}
+footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 class="logo" id="logo">FAST FOOD <span>DEALS</span></h1>
+      <p class="tagline" id="tagline"></p>
+    </div>
+    <button id="langBtn" type="button">EN | ES</button>
+  </header>
+
+  <p class="datebar" id="datebar"></p>
+  <p class="stale" id="stale"></p>
+
+  <div class="controls">
+    <input id="search" type="search" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <label class="toggle"><input type="checkbox" id="appOnly"><span id="appOnlyLabel"></span></label>
+      <label class="sortwrap"><span id="sortLabel"></span>
+        <select id="sort">
+          <option value="default" id="sortDefault"></option>
+          <option value="ending" id="sortEnding"></option>
+        </select>
+      </label>
+    </div>
+    <p class="count" id="count"></p>
+  </div>
+
+  <main id="main">
+    <div class="state" id="state"></div>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer>
+    <div id="footRoll"></div>
+    <div id="footNote"></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+var DEALS_URL = "https://orlandochaidez.com/grubroulette/deals.json";
+var EAT_URL = "https://orlandochaidez.com/grubroulette/";
+
+var STRINGS = {
+  en: {
+    logo: 'FAST FOOD <span>DEALS</span>',
+    tagline: "Today's verified fast food deals, fresh every morning.",
+    searchPh: "Search deals or chains…",
+    all: "All",
+    appOnly: "App-only deals",
+    sort: "Sort",
+    sortDefault: "Default",
+    sortEnding: "Ending soon",
+    count: function(n){ return n === 1 ? "1 deal" : n + " deals"; },
+    appPill: "APP ONLY",
+    endsPill: function(x){ return "Ends " + x; },
+    roll: "Open What To Eat? →",
+    loading: "Loading today's deals…",
+    error: "Couldn't load today's deals. Check your connection and try again.",
+    retry: "Try again",
+    empty: "No deals match that. Try clearing the search or filters.",
+    stale: function(d){ return "Showing the " + d + " drop — today's deals land in the morning (Sun–Fri)."; },
+    footRoll: 'Can\'t decide? <a href="' + EAT_URL + '">What To Eat?</a> builds you a combo.',
+    footNote: "Deals verified each morning; prices and participation can vary by location."
+  },
+  es: {
+    logo: 'OFERTAS <span>FAST FOOD</span>',
+    tagline: "Las ofertas verificadas de hoy, frescas cada mañana.",
+    searchPh: "Busca ofertas o cadenas…",
+    all: "Todas",
+    appOnly: "Solo en la app",
+    sort: "Ordenar",
+    sortDefault: "Normal",
+    sortEnding: "Terminan pronto",
+    count: function(n){ return n === 1 ? "1 oferta" : n + " ofertas"; },
+    appPill: "SOLO APP",
+    endsPill: function(x){ return "Termina " + x; },
+    roll: "Abrir ¿Qué Comer? →",
+    loading: "Cargando las ofertas de hoy…",
+    error: "No se pudieron cargar las ofertas. Revisa tu conexión e inténtalo otra vez.",
+    retry: "Intentar otra vez",
+    empty: "Ninguna oferta coincide. Prueba quitar la búsqueda o los filtros.",
+    stale: function(d){ return "Mostrando las ofertas del " + d + " — las de hoy llegan en la mañana (dom–vie)."; },
+    footRoll: '¿No sabes qué pedir? <a href="' + EAT_URL + '">¿Qué Comer?</a> te arma un combo.',
+    footNote: "Ofertas verificadas cada mañana; precios y participación pueden variar por ubicación."
+  }
+};
+
+/* ---- pure helpers (unit-testable under node) ---- */
+var MONTHS = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+var WEEKDAYS = {sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6,
+                sundays:0,mondays:1,tuesdays:2,wednesdays:3,thursdays:4,fridays:5,saturdays:6};
+
+/* Lower score = ends sooner. Unparseable ends sort last, stable. */
+function endsScore(deal, now){
+  var text = (deal.text || "").toLowerCase();
+  if (/\btoday only\b|\blast day\b|\bends today\b/.test(text)) return 0;
+  var ends = (deal.ends || "").trim().toLowerCase();
+  if (!ends) return 1e9;
+  if (ends === "today") return 0;
+  if (ends === "tomorrow") return 1;
+  var m = ends.match(/^([a-z]{3,9})\.?\s+(\d{1,2})$/);
+  if (m && MONTHS[m[1].slice(0,3)] !== undefined){
+    var d = new Date(now.getFullYear(), MONTHS[m[1].slice(0,3)], parseInt(m[2],10));
+    var diff = Math.round((d - startOfDay(now)) / 86400000);
+    if (diff < -180) diff += 365; /* Jan date seen in late Dec */
+    return diff;
+  }
+  if (WEEKDAYS[ends] !== undefined){
+    var delta = (WEEKDAYS[ends] - now.getDay() + 7) % 7;
+    return delta; /* recurring weekday deal: next occurrence, today = 0 */
+  }
+  return 1e9;
+}
+function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+function filterDeals(deals, opts){
+  var q = (opts.query || "").trim().toLowerCase();
+  var out = deals.filter(function(d){
+    if (opts.chain && d.chain !== opts.chain) return false;
+    if (opts.appOnly && !d.appOnly) return false;
+    if (q && (d.chain + " " + d.text).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  if (opts.sort === "ending"){
+    var now = opts.now || new Date();
+    out = out.map(function(d,i){ return {d:d, i:i, s:endsScore(d, now)}; })
+             .sort(function(a,b){ return a.s - b.s || a.i - b.i; })
+             .map(function(x){ return x.d; });
+  }
+  return out;
+}
+
+function chainList(deals){
+  var seen = {}, out = [];
+  deals.forEach(function(d){ if (!seen[d.chain]){ seen[d.chain] = 1; out.push(d.chain); } });
+  return out;
+}
+
+/* "2026-12-09" -> today in America/Los_Angeles, where the drop is made */
+function laToday(now){
+  try{
+    return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",
+      year:"numeric",month:"2-digit",day:"2-digit"}).format(now || new Date());
+  }catch(e){
+    var d = now || new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+}
+
+if (typeof module !== "undefined" && module.exports){
+  module.exports = {endsScore:endsScore, filterDeals:filterDeals, chainList:chainList, laToday:laToday, STRINGS:STRINGS};
+}
+
+/* ---- browser app ---- */
+if (typeof document !== "undefined"){
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { lang:"en", deals:[], date:null, chain:null, loaded:false };
+
+  function resolveLang(){
+    try{
+      var saved = localStorage.getItem("ffd_lang");
+      if (saved === "en" || saved === "es") return saved;
+    }catch(e){}
+    return (navigator.language || "").toLowerCase().indexOf("es") === 0 ? "es" : "en";
+  }
+  function t(){ return STRINGS[state.lang]; }
+
+  function applyLang(){
+    var s = t();
+    document.documentElement.lang = state.lang;
+    $("logo").innerHTML = s.logo;
+    $("tagline").textContent = s.tagline;
+    $("search").placeholder = s.searchPh;
+    $("appOnlyLabel").textContent = s.appOnly;
+    $("sortLabel").textContent = s.sort;
+    $("sortDefault").textContent = s.sortDefault;
+    $("sortEnding").textContent = s.sortEnding;
+    $("footRoll").innerHTML = s.footRoll;
+    $("footNote").textContent = s.footNote;
+    renderDate(); renderChips(); render();
+  }
+
+  function prettyDate(iso){
+    var p = (iso || "").split("-").map(Number);
+    if (p.length !== 3 || !p[0]) return iso || "";
+    var d = new Date(p[0], p[1]-1, p[2]);
+    return d.toLocaleDateString(state.lang === "es" ? "es-MX" : "en-US",
+      {weekday:"long", month:"long", day:"numeric", year:"numeric"});
+  }
+
+  function renderDate(){
+    if (!state.date){ $("datebar").textContent = ""; $("stale").className = "stale"; return; }
+    $("datebar").textContent = prettyDate(state.date);
+    var stale = state.date !== laToday();
+    $("stale").textContent = stale ? t().stale(prettyDate(state.date)) : "";
+    $("stale").className = "stale" + (stale ? " show" : "");
+  }
+
+  function renderChips(){
+    var box = $("chips"); box.innerHTML = "";
+    var names = [null].concat(chainList(state.deals));
+    names.forEach(function(name){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (state.chain === name ? " on" : "");
+      b.textContent = name || t().all;
+      b.setAttribute("aria-pressed", state.chain === name ? "true" : "false");
+      b.onclick = function(){ state.chain = name; renderChips(); render(); };
+      box.appendChild(b);
+    });
+  }
+
+  function render(){
+    var grid = $("grid"), st = $("state");
+    if (!state.loaded){ $("count").textContent = ""; return; }
+    var shown = filterDeals(state.deals, {
+      query: $("search").value, chain: state.chain,
+      appOnly: $("appOnly").checked, sort: $("sort").value
+    });
+    $("count").textContent = t().count(shown.length);
+    grid.innerHTML = "";
+    st.innerHTML = shown.length ? "" : "";
+    st.textContent = shown.length ? "" : t().empty;
+    st.style.display = shown.length ? "none" : "block";
+    shown.forEach(function(d){
+      var card = document.createElement("article"); card.className = "card";
+      var h = document.createElement("h2"); h.className = "chain"; h.textContent = d.chain;
+      var p = document.createElement("p"); p.className = "text"; p.textContent = d.text;
+      card.appendChild(h); card.appendChild(p);
+      if (d.appOnly || d.ends){
+        var pills = document.createElement("div"); pills.className = "pills";
+        if (d.appOnly){
+          var a = document.createElement("span"); a.className = "pill app"; a.textContent = t().appPill;
+          pills.appendChild(a);
+        }
+        if (d.ends){
+          var e = document.createElement("span"); e.className = "pill ends"; e.textContent = t().endsPill(d.ends);
+          pills.appendChild(e);
+        }
+        card.appendChild(pills);
+      }
+      if (d.chainKey){
+        var link = document.createElement("a");
+        link.className = "roll"; link.href = EAT_URL; link.textContent = t().roll;
+        card.appendChild(link);
+      }
+      grid.appendChild(card);
+    });
+  }
+
+  function showError(){
+    var st = $("state");
+    st.style.display = "block";
+    st.innerHTML = "";
+    var msg = document.createElement("div"); msg.textContent = t().error;
+    var btn = document.createElement("button"); btn.type = "button"; btn.textContent = t().retry;
+    btn.onclick = load;
+    st.appendChild(msg); st.appendChild(btn);
+    $("count").textContent = "";
+  }
+
+  function load(){
+    state.loaded = false;
+    var st = $("state");
+    st.style.display = "block"; st.textContent = t().loading;
+    $("grid").innerHTML = "";
+    fetch(DEALS_URL + "?t=" + Date.now(), {cache:"no-store"})
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(data){
+        if (!data || !Array.isArray(data.deals)) throw new Error("bad schema");
+        state.deals = data.deals.filter(function(d){ return d && d.chain && d.text; });
+        state.date = data.date || null;
+        state.loaded = true;
+        renderDate(); renderChips(); render();
+      })
+      .catch(showError);
+  }
+
+  state.lang = resolveLang();
+  $("langBtn").onclick = function(){
+    state.lang = state.lang === "en" ? "es" : "en";
+    try{ localStorage.setItem("ffd_lang", state.lang); }catch(e){}
+    applyLang();
+  };
+  $("search").addEventListener("input", render);
+  $("appOnly").addEventListener("change", render);
+  $("sort").addEventListener("change", render);
+  applyLang();
+  load();
+}
+</script>
+</body>
+</html>
