@@ -37,6 +37,11 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:12p
   background:var(--gold);color:#3a2a00;font-weight:600;font-size:14px}
 .stale.show{display:block}
 .controls{margin:16px 0 6px;display:flex;flex-direction:column;gap:12px}
+.scopebar{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+.scopebar button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:999px;
+  padding:11px 10px;font-size:15px;font-weight:800;cursor:pointer}
+.scopebar button.on{background:var(--acc);color:#fff}
+.scopenote{color:var(--muted);font-size:13.5px;margin:0}
 #search{width:100%;padding:14px 16px;font-size:16px;border:1px solid var(--line);
   border-radius:14px;background:var(--card);color:var(--ink)}
 #search:focus{outline:2px solid var(--acc);outline-offset:1px}
@@ -62,6 +67,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:12p
 .pill{font-size:12px;font-weight:800;letter-spacing:.4px;border-radius:999px;padding:5px 10px}
 .pill.app{background:var(--acc);color:#fff}
 .pill.ends{background:var(--gold);color:#3a2a00}
+.pill.scope{background:var(--ink);color:var(--bg)}
 .roll{align-self:flex-start;color:var(--acc);font-weight:800;text-decoration:none;font-size:15px}
 .roll:hover{text-decoration:underline}
 .state{text-align:center;color:var(--muted);padding:48px 16px;font-size:16px}
@@ -86,6 +92,11 @@ footer a:hover{text-decoration:underline}
   <p class="stale" id="stale"></p>
 
   <div class="controls">
+    <div class="scopebar" role="tablist" aria-label="Deal area">
+      <button type="button" id="scopeBako" role="tab"></button>
+      <button type="button" id="scopeNation" role="tab"></button>
+    </div>
+    <p class="scopenote" id="scopeNote"></p>
     <input id="search" type="search" autocomplete="off">
     <div class="chips" id="chips"></div>
     <div class="row">
@@ -122,6 +133,11 @@ var STRINGS = {
     tagline: "Today's verified fast food deals, fresh every morning.",
     searchPh: "Search deals or chains…",
     all: "All",
+    scopeBako: "Bakersfield",
+    scopeNation: "Nationwide",
+    scopeNoteBako: "Deals you can actually redeem in Bakersfield.",
+    scopeNoteNation: "Big deals at chains with no Bakersfield location — for everywhere else.",
+    scopePill: "NOT IN BAKO",
     appOnly: "App-only deals",
     sort: "Sort",
     sortDefault: "Default",
@@ -143,6 +159,11 @@ var STRINGS = {
     tagline: "Las ofertas verificadas de hoy, frescas cada mañana.",
     searchPh: "Busca ofertas o cadenas…",
     all: "Todas",
+    scopeBako: "Bakersfield",
+    scopeNation: "Todo el país",
+    scopeNoteBako: "Ofertas que sí puedes usar en Bakersfield.",
+    scopeNoteNation: "Ofertas grandes en cadenas sin ubicación en Bakersfield — para otros lugares.",
+    scopePill: "NO EN BAKO",
     appOnly: "Solo en la app",
     sort: "Ordenar",
     sortDefault: "Normal",
@@ -189,9 +210,13 @@ function endsScore(deal, now){
 }
 function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
 
+/* Missing scope = bakersfield (feeds published before the split). */
+function dealScope(d){ return d && d.scope === "nationwide" ? "nationwide" : "bakersfield"; }
+
 function filterDeals(deals, opts){
   var q = (opts.query || "").trim().toLowerCase();
   var out = deals.filter(function(d){
+    if (opts.scope && dealScope(d) !== opts.scope) return false;
     if (opts.chain && d.chain !== opts.chain) return false;
     if (opts.appOnly && !d.appOnly) return false;
     if (q && (d.chain + " " + d.text).toLowerCase().indexOf(q) === -1) return false;
@@ -224,13 +249,13 @@ function laToday(now){
 }
 
 if (typeof module !== "undefined" && module.exports){
-  module.exports = {endsScore:endsScore, filterDeals:filterDeals, chainList:chainList, laToday:laToday, STRINGS:STRINGS};
+  module.exports = {endsScore:endsScore, filterDeals:filterDeals, chainList:chainList, laToday:laToday, dealScope:dealScope, STRINGS:STRINGS};
 }
 
 /* ---- browser app ---- */
 if (typeof document !== "undefined"){
   var $ = function(id){ return document.getElementById(id); };
-  var state = { lang:"en", deals:[], date:null, chain:null, loaded:false };
+  var state = { lang:"en", deals:[], date:null, chain:null, loaded:false, scope:"bakersfield" };
 
   function resolveLang(){
     try{
@@ -240,6 +265,19 @@ if (typeof document !== "undefined"){
     return (navigator.language || "").toLowerCase().indexOf("es") === 0 ? "es" : "en";
   }
   function t(){ return STRINGS[state.lang]; }
+  function resolveScope(){
+    try{
+      var saved = localStorage.getItem("ffd_scope");
+      if (saved === "bakersfield" || saved === "nationwide") return saved;
+    }catch(e){}
+    return "bakersfield";
+  }
+  function scopedDeals(){ return state.deals.filter(function(d){ return dealScope(d) === state.scope; }); }
+  function setScope(scope){
+    state.scope = scope; state.chain = null;
+    try{ localStorage.setItem("ffd_scope", scope); }catch(e){}
+    applyLang();
+  }
 
   function applyLang(){
     var s = t();
@@ -247,6 +285,13 @@ if (typeof document !== "undefined"){
     $("logo").innerHTML = s.logo;
     $("tagline").textContent = s.tagline;
     $("search").placeholder = s.searchPh;
+    $("scopeBako").textContent = s.scopeBako;
+    $("scopeNation").textContent = s.scopeNation;
+    $("scopeBako").className = state.scope === "bakersfield" ? "on" : "";
+    $("scopeNation").className = state.scope === "nationwide" ? "on" : "";
+    $("scopeBako").setAttribute("aria-selected", state.scope === "bakersfield" ? "true" : "false");
+    $("scopeNation").setAttribute("aria-selected", state.scope === "nationwide" ? "true" : "false");
+    $("scopeNote").textContent = state.scope === "nationwide" ? s.scopeNoteNation : s.scopeNoteBako;
     $("appOnlyLabel").textContent = s.appOnly;
     $("sortLabel").textContent = s.sort;
     $("sortDefault").textContent = s.sortDefault;
@@ -274,7 +319,7 @@ if (typeof document !== "undefined"){
 
   function renderChips(){
     var box = $("chips"); box.innerHTML = "";
-    var names = [null].concat(chainList(state.deals));
+    var names = [null].concat(chainList(scopedDeals()));
     names.forEach(function(name){
       var b = document.createElement("button");
       b.type = "button";
@@ -290,6 +335,7 @@ if (typeof document !== "undefined"){
     var grid = $("grid"), st = $("state");
     if (!state.loaded){ $("count").textContent = ""; return; }
     var shown = filterDeals(state.deals, {
+      scope: state.scope,
       query: $("search").value, chain: state.chain,
       appOnly: $("appOnly").checked, sort: $("sort").value
     });
@@ -303,8 +349,12 @@ if (typeof document !== "undefined"){
       var h = document.createElement("h2"); h.className = "chain"; h.textContent = d.chain;
       var p = document.createElement("p"); p.className = "text"; p.textContent = d.text;
       card.appendChild(h); card.appendChild(p);
-      if (d.appOnly || d.ends){
+      if (d.appOnly || d.ends || dealScope(d) === "nationwide"){
         var pills = document.createElement("div"); pills.className = "pills";
+        if (dealScope(d) === "nationwide"){
+          var sc = document.createElement("span"); sc.className = "pill scope"; sc.textContent = t().scopePill;
+          pills.appendChild(sc);
+        }
         if (d.appOnly){
           var a = document.createElement("span"); a.className = "pill app"; a.textContent = t().appPill;
           pills.appendChild(a);
@@ -315,7 +365,7 @@ if (typeof document !== "undefined"){
         }
         card.appendChild(pills);
       }
-      if (d.chainKey){
+      if (d.chainKey && dealScope(d) === "bakersfield"){
         var link = document.createElement("a");
         link.className = "roll"; link.href = EAT_URL; link.textContent = t().roll;
         card.appendChild(link);
@@ -353,6 +403,9 @@ if (typeof document !== "undefined"){
   }
 
   state.lang = resolveLang();
+  state.scope = resolveScope();
+  $("scopeBako").onclick = function(){ setScope("bakersfield"); };
+  $("scopeNation").onclick = function(){ setScope("nationwide"); };
   $("langBtn").onclick = function(){
     state.lang = state.lang === "en" ? "es" : "en";
     try{ localStorage.setItem("ffd_lang", state.lang); }catch(e){}
